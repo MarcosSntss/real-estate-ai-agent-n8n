@@ -1,0 +1,445 @@
+{
+  "name": "Agente IA Imobiliaria - WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Agente IA para imobiliaria.\n\nConfigure primeiro:\n1. Node \"Configurar atendimento\"\n2. Credenciais Google Sheets\n3. ID da planilha nos nodes Google Sheets\n4. Evolution API\n5. OpenAI API\n\nWebhook de producao:\n/agente-imobiliaria-whatsapp",
+        "height": 300,
+        "width": 440
+      },
+      "id": "d2bb0140-4e7e-4c98-9c7e-f0d6e4ce3201",
+      "name": "Instrucoes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1180,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agente-imobiliaria-whatsapp",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "a3a03a4e-c9cd-456b-9ea7-229b3fc25de8",
+      "name": "Receber mensagem WhatsApp",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1180,
+        80
+      ],
+      "webhookId": "agente-imobiliaria-whatsapp"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.body || $json;\nconst clean = (v) => String(v ?? '').trim();\nconst digits = (v) => clean(v).replace(/\\D/g, '');\n\n// CONFIGURE AQUI\nconst config = {\n  evoBaseUrl: 'https://SUA-EVOLUTION-API.com',\n  evoInstance: 'SUA_INSTANCIA',\n  evoApiKey: 'SUA_EVOLUTION_API_KEY',\n  numeroComercialPadrao: '5511999999999',\n  openAiApiKey: 'SUA_OPENAI_API_KEY',\n  openAiModel: 'gpt-4.1-mini',\n  origem: 'whatsapp-evolution',\n  nomeImobiliaria: 'Sua Imobiliaria',\n  linkAgendamento: 'https://calendly.com/sua-imobiliaria/visita'\n};\n\nconst data = raw.data || raw;\nconst message = data.message || raw.message || {};\nconst text = clean(\n  message.conversation ||\n  message.extendedTextMessage?.text ||\n  data.text ||\n  raw.text ||\n  raw.messageText ||\n  raw.mensagem\n);\nconst remoteJid = clean(data.key?.remoteJid || raw.remoteJid || raw.from || raw.phone);\nconst telefone = digits(remoteJid.split('@')[0] || raw.telefone || raw.whatsapp || '');\nconst nome = clean(data.pushName || raw.pushName || raw.nome || raw.name || 'Cliente');\nconst fromMe = Boolean(data.key?.fromMe || raw.fromMe);\n\nconst configErrors = [];\nif (config.evoBaseUrl.includes('SUA-EVOLUTION')) configErrors.push('Configure evoBaseUrl.');\nif (config.evoInstance.includes('SUA_INSTANCIA')) configErrors.push('Configure evoInstance.');\nif (config.evoApiKey.includes('SUA_EVOLUTION')) configErrors.push('Configure evoApiKey.');\nif (config.openAiApiKey.includes('SUA_OPENAI')) configErrors.push('Configure openAiApiKey.');\n\nconst errors = [];\nif (fromMe) errors.push('Mensagem enviada pela propria instancia. Ignorada para evitar loop.');\nif (!telefone) errors.push('Nao foi possivel identificar o telefone do cliente.');\nif (!text) errors.push('Mensagem vazia ou formato nao reconhecido.');\n\nconst lead = {\n  recebido_em: new Date().toISOString(),\n  nome,\n  telefone: telefone.startsWith('55') ? telefone : `55${telefone}`,\n  mensagem: text,\n  origem: config.origem\n};\n\nconfig.evoBaseUrl = config.evoBaseUrl.replace(/\\/$/, '');\nconfig.evoSendTextUrl = `${config.evoBaseUrl}/message/sendText/${config.evoInstance}`;\nconfig.numeroComercialPadrao = digits(config.numeroComercialPadrao);\n\nreturn [{ json: { ok: errors.length === 0 && configErrors.length === 0, errors, configErrors, config, lead } }];"
+      },
+      "id": "f32f2c7d-afb3-4c15-aea2-1e1064f75973",
+      "name": "Configurar atendimento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -920,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": {
+            "id": "ac7c1b2e-93a7-4f59-a8f4-21d2b75ef2b3",
+            "leftValue": "={{ $json.ok }}",
+            "rightValue": true,
+            "operator": {
+              "type": "boolean",
+              "operation": "equals"
+            }
+          },
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bd6510f5-dd09-4e3d-8d12-8d77f6ac8d35",
+      "name": "Pode continuar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -680,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "COLE_AQUI_O_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Imoveis",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "f3d0f22a-d58c-43e1-8d77-4fb04d9df89e",
+      "name": "Buscar imoveis na planilha",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -420,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const atendimento = $node['Configurar atendimento'].json;\nconst imoveis = $input.all().map((item) => item.json).filter((imovel) => String(imovel.status || '').toLowerCase() === 'disponivel');\nconst catalogo = imoveis.slice(0, 80).map((i) => ({\n  codigo: i.codigo,\n  finalidade: i.finalidade,\n  tipo: i.tipo,\n  cidade: i.cidade,\n  bairro: i.bairro,\n  valor: i.valor,\n  condominio: i.condominio,\n  quartos: i.quartos,\n  vagas: i.vagas,\n  area_m2: i.area_m2,\n  descricao: i.descricao_curta,\n  diferenciais: i.diferenciais,\n  link: i.link_anuncio,\n  corretor: i.corretor_responsavel,\n  whatsapp_corretor: i.whatsapp_corretor\n}));\n\nconst system = `Voce e um agente de atendimento imobiliario profissional da ${atendimento.config.nomeImobiliaria}. Seja educado, objetivo e consultivo. Nao invente imoveis, valores, disponibilidade, aprovacao de financiamento ou informacao juridica. Use apenas os imoveis do catalogo. Seu objetivo e qualificar o cliente e tentar aproximar de uma visita com corretor.`;\nconst user = {\n  cliente: atendimento.lead,\n  catalogo,\n  regras: {\n    campos_para_qualificar: ['intencao', 'cidade', 'bairro', 'orcamento', 'quartos', 'vagas', 'urgencia'],\n    status_funil: ['novo', 'qualificando', 'interessado', 'visita_agendada', 'aguardando_corretor', 'sem_perfil'],\n    score: '0 a 100. Acima de 70 e lead quente.'\n  },\n  formato_resposta_obrigatorio: {\n    intencao: 'compra|aluguel|venda|indefinido',\n    cidade: '',\n    bairro: '',\n    orcamento: '',\n    quartos: '',\n    vagas: '',\n    urgencia: '',\n    status_funil: '',\n    score: 0,\n    imoveis_sugeridos: ['codigo'],\n    resposta_cliente: '',\n    resumo_corretor: '',\n    deve_chamar_corretor: false,\n    whatsapp_corretor: ''\n  }\n};\n\nreturn [{ json: { ...atendimento, catalogo, openAiBody: { model: atendimento.config.openAiModel, temperature: 0.4, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(user) }] } } }];"
+      },
+      "id": "a867db97-d1f9-4a9e-9996-b13c93a2ed47",
+      "name": "Montar prompt imobiliario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.config.openAiApiKey }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.openAiBody }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "id": "d0d6f389-928b-45cf-93a6-284bde5fc96e",
+      "name": "Gerar atendimento com IA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        100,
+        -40
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $node['Montar prompt imobiliario'].json;\nconst content = $json.choices?.[0]?.message?.content || '{}';\nlet ai;\ntry {\n  ai = JSON.parse(content);\n} catch (error) {\n  ai = { resposta_cliente: 'Obrigado pelo contato. Vou te encaminhar para um corretor continuar o atendimento.', status_funil: 'aguardando_corretor', score: 70, imoveis_sugeridos: [], resumo_corretor: `Falha ao interpretar resposta da IA. Mensagem: ${base.lead.mensagem}`, deve_chamar_corretor: true };\n}\n\nconst respostaCliente = String(ai.resposta_cliente || '').trim() || 'Obrigado pelo contato. Para eu te ajudar melhor, me diga cidade, bairro desejado, orcamento e quantidade de quartos.';\nconst imoveisSugeridos = Array.isArray(ai.imoveis_sugeridos) ? ai.imoveis_sugeridos.join(', ') : String(ai.imoveis_sugeridos || '');\nconst corretorNumero = String(ai.whatsapp_corretor || '').replace(/\\D/g, '') || base.config.numeroComercialPadrao;\nconst deveChamarCorretor = Boolean(ai.deve_chamar_corretor) || Number(ai.score || 0) >= 70;\n\nconst leadRegistro = {\n  recebido_em: base.lead.recebido_em,\n  nome: base.lead.nome,\n  telefone: base.lead.telefone,\n  mensagem: base.lead.mensagem,\n  intencao: ai.intencao || 'indefinido',\n  cidade: ai.cidade || '',\n  bairro: ai.bairro || '',\n  orcamento: ai.orcamento || '',\n  quartos: ai.quartos || '',\n  vagas: ai.vagas || '',\n  urgencia: ai.urgencia || '',\n  status_funil: ai.status_funil || 'qualificando',\n  score: ai.score || 0,\n  imoveis_sugeridos: imoveisSugeridos,\n  resumo_corretor: ai.resumo_corretor || '',\n  origem: base.lead.origem\n};\n\nconst mensagemCorretor = [\n  '*Novo lead imobiliario*',\n  '',\n  `Nome: ${leadRegistro.nome}`,\n  `Telefone: ${leadRegistro.telefone}`,\n  `Intencao: ${leadRegistro.intencao}`,\n  `Cidade/Bairro: ${leadRegistro.cidade} / ${leadRegistro.bairro}`,\n  `Orcamento: ${leadRegistro.orcamento}`,\n  `Quartos/Vagas: ${leadRegistro.quartos} / ${leadRegistro.vagas}`,\n  `Urgencia: ${leadRegistro.urgencia}`,\n  `Score: ${leadRegistro.score}`,\n  `Imoveis: ${leadRegistro.imoveis_sugeridos}`,\n  '',\n  '*Resumo:*',\n  leadRegistro.resumo_corretor || leadRegistro.mensagem,\n  '',\n  `Link do cliente: https://wa.me/${leadRegistro.telefone}`\n].join('\\n');\n\nreturn [{ json: { ...base, ai, leadRegistro, deveChamarCorretor, payloadCliente: { number: base.lead.telefone, text: respostaCliente, delay: 1000, linkPreview: true }, payloadCorretor: { number: corretorNumero, text: mensagemCorretor, delay: 1000, linkPreview: false } } }];"
+      },
+      "id": "abf23f76-684c-40d4-8a41-437d31f57575",
+      "name": "Preparar resposta e lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "COLE_AQUI_O_ID_DA_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "recebido_em": "={{ $json.leadRegistro.recebido_em }}",
+            "nome": "={{ $json.leadRegistro.nome }}",
+            "telefone": "={{ $json.leadRegistro.telefone }}",
+            "mensagem": "={{ $json.leadRegistro.mensagem }}",
+            "intencao": "={{ $json.leadRegistro.intencao }}",
+            "cidade": "={{ $json.leadRegistro.cidade }}",
+            "bairro": "={{ $json.leadRegistro.bairro }}",
+            "orcamento": "={{ $json.leadRegistro.orcamento }}",
+            "quartos": "={{ $json.leadRegistro.quartos }}",
+            "vagas": "={{ $json.leadRegistro.vagas }}",
+            "urgencia": "={{ $json.leadRegistro.urgencia }}",
+            "status_funil": "={{ $json.leadRegistro.status_funil }}",
+            "score": "={{ $json.leadRegistro.score }}",
+            "imoveis_sugeridos": "={{ $json.leadRegistro.imoveis_sugeridos }}",
+            "resumo_corretor": "={{ $json.leadRegistro.resumo_corretor }}",
+            "origem": "={{ $json.leadRegistro.origem }}"
+          },
+          "matchingColumns": null,
+          "schema": null,
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e9f60ae4-90d1-4be4-8749-74e5cd58a3de",
+      "name": "Registrar lead na planilha",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        620,
+        -40
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": {
+            "id": "b83f7d2f-c81b-458e-89be-38321ed0c242",
+            "leftValue": "={{ $node[\"Preparar resposta e lead\"].json.deveChamarCorretor }}",
+            "rightValue": true,
+            "operator": {
+              "type": "boolean",
+              "operation": "equals"
+            }
+          },
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ae945824-cec3-4adf-aa6c-31908a097b58",
+      "name": "Lead quente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $node[\"Preparar resposta e lead\"].json.config.evoSendTextUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": {
+            "name": "apikey",
+            "value": "={{ $node[\"Preparar resposta e lead\"].json.config.evoApiKey }}"
+          }
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $node[\"Preparar resposta e lead\"].json.payloadCorretor }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "df09cbf2-93cb-4b39-bf8c-0f67c33bb3b0",
+      "name": "Avisar corretor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        -160
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $node[\"Preparar resposta e lead\"].json.config.evoSendTextUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": {
+            "name": "apikey",
+            "value": "={{ $node[\"Preparar resposta e lead\"].json.config.evoApiKey }}"
+          }
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $node[\"Preparar resposta e lead\"].json.payloadCliente }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "de1e113d-47e9-4790-a8a7-a689a3084458",
+      "name": "Responder cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1400,
+        -40
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, lead: $node[\"Preparar resposta e lead\"].json.leadRegistro, resposta: $node[\"Preparar resposta e lead\"].json.payloadCliente.text } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "c7a6ae2a-0f45-467f-8a46-56cf5f5078db",
+      "name": "Responder webhook sucesso",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1660,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, message: 'Workflow sem configuracao ou mensagem invalida.', errors: $json.errors, configErrors: $json.configErrors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "f1da75a8-d0f3-4334-a6d2-24fcba89f3b7",
+      "name": "Responder webhook erro",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -420,
+        220
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receber mensagem WhatsApp": {
+      "main": {
+        "node": "Configurar atendimento",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Configurar atendimento": {
+      "main": {
+        "node": "Pode continuar?",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Pode continuar?": {
+      "main": [
+        {
+          "node": "Buscar imoveis na planilha",
+          "type": "main",
+          "index": 0
+        },
+        {
+          "node": "Responder webhook erro",
+          "type": "main",
+          "index": 0
+        }
+      ]
+    },
+    "Buscar imoveis na planilha": {
+      "main": {
+        "node": "Montar prompt imobiliario",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Montar prompt imobiliario": {
+      "main": {
+        "node": "Gerar atendimento com IA",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Gerar atendimento com IA": {
+      "main": {
+        "node": "Preparar resposta e lead",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Preparar resposta e lead": {
+      "main": {
+        "node": "Registrar lead na planilha",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Registrar lead na planilha": {
+      "main": {
+        "node": "Lead quente?",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Lead quente?": {
+      "main": [
+        {
+          "node": "Avisar corretor",
+          "type": "main",
+          "index": 0
+        },
+        {
+          "node": "Responder cliente",
+          "type": "main",
+          "index": 0
+        }
+      ]
+    },
+    "Avisar corretor": {
+      "main": {
+        "node": "Responder cliente",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Responder cliente": {
+      "main": {
+        "node": "Responder webhook sucesso",
+        "type": "main",
+        "index": 0
+      }
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "6b31a44d-26af-41e3-b1cb-0b6515947d49",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "agente-ia-imobiliaria-whatsapp",
+  "tags": null
+}

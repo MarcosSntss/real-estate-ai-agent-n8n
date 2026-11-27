@@ -1,0 +1,14 @@
+{
+  "event": "messages.upsert",
+  "instance": "imobiliaria",
+  "data": {
+    "key": {
+      "remoteJid": "5511999999999@s.whatsapp.net",
+      "fromMe": false
+    },
+    "message": {
+      "conversation": "Ola, estou procurando um apartamento para comprar no Tatuape, ate 650 mil, com 2 quartos e vaga. Quero visitar essa semana."
+    },
+    "pushName": "Joao Silva"
+  }
+}

@@ -1,0 +1,4 @@
+codigo,status,finalidade,tipo,cidade,bairro,valor,condominio,iptu,quartos,suites,vagas,area_m2,descricao_curta,diferenciais,link_anuncio,corretor_responsavel,whatsapp_corretor
+AP101,disponivel,compra,apartamento,Sao Paulo,Tatuape,650000,650,180,2,1,1,68,Apartamento bem localizado perto do metro,Varanda; lazer completo,https://site.com/ap101,Ana,5511988887777
+AP118,disponivel,compra,apartamento,Sao Paulo,Tatuape,590000,590,160,2,0,1,62,Apartamento reformado com sol da manha,Moveis planejados; aceita financiamento,https://site.com/ap118,Ana,5511988887777
+CA205,disponivel,aluguel,casa,Sao Paulo,Mooca,3800,0,220,3,1,2,120,Casa ampla em rua tranquila,Quintal; pet friendly,https://site.com/ca205,Bruno,5511977776666

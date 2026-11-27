@@ -1,0 +1,243 @@
+{
+  "name": "Agente IA Imobiliaria - Follow-up V2",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Workflow de follow-up.\n\nRoda de hora em hora, le a aba Followups e envia mensagens pendentes pela Evolution API.\n\nConfigure:\n- node \"Configurar follow-up\"\n- credencial Google Sheets\n- ID da planilha\n\nObservacao: esta versao registra envios em Eventos. Para marcar linhas como concluidas automaticamente, use uma coluna-chave unica ou troque Google Sheets por Airtable/Banco.",
+        "height": 320,
+        "width": 480
+      },
+      "id": "a470aacf-58c4-4ed9-b29d-24477d6ae113",
+      "name": "Instrucoes follow-up",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -900,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": {
+            "field": "hours",
+            "hoursInterval": 1
+          }
+        }
+      },
+      "id": "d3cf9128-8975-4e89-b719-21751e2eaa24",
+      "name": "Rodar a cada hora",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -900,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = {\n  sheetId: 'COLE_AQUI_O_ID_DA_PLANILHA',\n  evoBaseUrl: 'https://SUA-EVOLUTION-API.com',\n  evoInstance: 'SUA_INSTANCIA',\n  evoApiKey: 'SUA_EVOLUTION_API_KEY',\n  maxTentativas: 2\n};\nconfig.evoBaseUrl = config.evoBaseUrl.replace(/\\/$/, '');\nconfig.evoSendTextUrl = `${config.evoBaseUrl}/message/sendText/${config.evoInstance}`;\nconst configErrors = [];\nif (config.sheetId.includes('COLE_AQUI')) configErrors.push('Configure sheetId.');\nif (config.evoBaseUrl.includes('SUA-EVOLUTION')) configErrors.push('Configure evoBaseUrl.');\nif (config.evoInstance.includes('SUA_INSTANCIA')) configErrors.push('Configure evoInstance.');\nif (config.evoApiKey.includes('SUA_EVOLUTION')) configErrors.push('Configure evoApiKey.');\nreturn [{ json: { ok: configErrors.length === 0, configErrors, config } }];"
+      },
+      "id": "e45a89a1-62c8-42dc-bce6-86ef90ab0b91",
+      "name": "Configurar follow-up",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -640,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": {
+            "id": "c8c58a7a-9a7f-43e4-9388-236ee9f0230e",
+            "leftValue": "={{ $json.ok }}",
+            "rightValue": true,
+            "operator": {
+              "type": "boolean",
+              "operation": "equals"
+            }
+          },
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c2e86b59-e7de-43e0-8b39-bb021df1f31b",
+      "name": "Config OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $node[\"Configurar follow-up\"].json.config.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Followups",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "d32f9ce1-a565-4a8a-a927-859980812186",
+      "name": "Ler follow-ups",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        -140,
+        -40
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $node['Configurar follow-up'].json.config;\nconst now = Date.now();\nconst due = $input.all().map((item) => item.json).filter((f) => {\n  const status = String(f.status || '').toLowerCase();\n  const tentativas = Number(f.tentativas || 0);\n  const executarEm = Date.parse(f.executar_em || f.executarEm || '');\n  return status === 'pendente' && tentativas < config.maxTentativas && executarEm && executarEm <= now;\n}).slice(0, 20);\nreturn due.map((f) => {\n  const nome = String(f.nome || 'tudo bem').split(' ')[0];\n  const mensagem = String(f.mensagem_base || '').trim() || `Ola, ${nome}. Passando para saber se voce ainda esta procurando um imovel. Posso te mandar algumas opcoes atualizadas?`;\n  return { json: { config, followup: f, payload: { number: String(f.telefone || '').replace(/\\D/g, ''), text: mensagem, delay: 1000, linkPreview: false }, evento: { data: new Date().toISOString(), telefone: f.telefone, tipo: 'followup_enviado', detalhe: f.motivo || '', lead_id: f.lead_id || '', payload: JSON.stringify(f) } } };\n});"
+      },
+      "id": "b57a6c9f-6b4a-4732-abff-2f175cc3426f",
+      "name": "Selecionar pendentes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        120,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.config.evoSendTextUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": {
+            "name": "apikey",
+            "value": "={{ $json.config.evoApiKey }}"
+          }
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d9b57a54-aae1-4175-8916-dc83c34ee65b",
+      "name": "Enviar follow-up",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        -40
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $node[\"Configurar follow-up\"].json.config.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Eventos",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "data": "={{ $node[\"Selecionar pendentes\"].json.evento.data }}",
+            "telefone": "={{ $node[\"Selecionar pendentes\"].json.evento.telefone }}",
+            "tipo": "={{ $json.error ? 'followup_falhou' : 'followup_enviado' }}",
+            "detalhe": "={{ $node[\"Selecionar pendentes\"].json.evento.detalhe }}",
+            "lead_id": "={{ $node[\"Selecionar pendentes\"].json.evento.lead_id }}",
+            "payload": "={{ $node[\"Selecionar pendentes\"].json.evento.payload }}"
+          },
+          "matchingColumns": null,
+          "schema": null,
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "c36365af-20d7-4427-80c9-6f5fe14ea5c6",
+      "name": "Registrar evento follow-up",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        640,
+        -40
+      ],
+      "continueOnFail": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Rodar a cada hora": {
+      "main": {
+        "node": "Configurar follow-up",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Configurar follow-up": {
+      "main": {
+        "node": "Config OK?",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Config OK?": {
+      "main": {
+        "node": "Ler follow-ups",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Ler follow-ups": {
+      "main": {
+        "node": "Selecionar pendentes",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Selecionar pendentes": {
+      "main": {
+        "node": "Enviar follow-up",
+        "type": "main",
+        "index": 0
+      }
+    },
+    "Enviar follow-up": {
+      "main": {
+        "node": "Registrar evento follow-up",
+        "type": "main",
+        "index": 0
+      }
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e6810609-5043-4f97-aebc-4713a17035cf",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "agente-ia-imobiliaria-followup-v2",
+  "tags": null
+}
